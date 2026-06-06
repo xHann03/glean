@@ -1,0 +1,44 @@
+# 凭证 - 绝对不提交
+.env
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# 音频/视频缓存（可能很大）
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.opus
+
+# 临时处理文件
+/tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 笔记内容（个人隐私，不应公开）
+/podcast/
+/bilibili/
+/youtube/
+/rednote/
+/wechat/
+/notes/

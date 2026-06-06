@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>BiliScript</title>
+<style>
+:root{
+  --bg:#0d1018;--surface:#161b27;--surface2:#1c2234;--surface3:#222840;
+  --border:#28304a;--accent:#5b7fff;--accent-dim:rgba(91,127,255,.14);
+  --accent-glow:rgba(91,127,255,.4);
+  --text:#dde3f5;--text-muted:#6e789a;--text-dim:#35405c;
+  --green:#22c55e;--amber:#f59e0b;--red:#ef4444;
+  --font:'Inter','PingFang SC','Hiragino Sans GB',system-ui,sans-serif;
+  --mono:'SF Mono','Fira Code','Consolas',monospace;
+}
+[data-theme=light]{
+  --bg:#eff1f7;--surface:#fff;--surface2:#f5f6fb;--surface3:#eceef6;
+  --border:#d8dcea;--text:#1a1e30;--text-muted:#5a6282;--text-dim:#b0bbd4;
+  --accent-dim:rgba(91,127,255,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);
+  height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── TOPBAR ── */
+.topbar{display:flex;align-items:center;gap:10px;padding:0 16px;height:50px;
+  background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+.logo{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;white-space:nowrap;}
+.logo-icon{width:26px;height:26px;background:linear-gradient(135deg,#5b7fff,#8b5cf6);
+  border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.url-wrap{flex:1;display:flex;align-items:center;gap:7px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:7px;padding:0 11px;height:34px;
+  transition:border-color .2s;}
+.url-wrap:focus-within{border-color:var(--accent);}
+.url-wrap input{flex:1;background:none;border:none;outline:none;color:var(--text);
+  font-size:12.5px;font-family:var(--font);}
+.url-wrap input::placeholder{color:var(--text-dim);}
+.btn{height:28px;padding:0 13px;border-radius:6px;font-size:12px;font-weight:600;
+  cursor:pointer;border:none;transition:opacity .15s,background .15s;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{opacity:.85;}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);}
+.btn-ghost:hover{color:var(--text);}
+.server-chip{display:flex;align-items:center;gap:5px;padding:0 10px;height:28px;
+  border-radius:6px;font-size:11px;font-weight:600;background:var(--surface2);
+  border:1px solid var(--border);color:var(--text-muted);white-space:nowrap;cursor:default;}
+.server-chip .dot{width:6px;height:6px;border-radius:50%;background:var(--text-dim);}
+.server-chip.ok .dot{background:var(--green);}
+.server-chip.ok{color:var(--green);}
+.server-chip.err .dot{background:var(--red);}
+.server-chip.err{color:var(--red);}
+
+/* ── MAIN ── */
+.main{flex:1;display:flex;overflow:hidden;}
+
+/* ── LEFT ── */
+.panel-left{display:flex;flex-direction:column;flex:0 0 56%;
+  border-right:1px solid var(--border);overflow:hidden;}
+
+/* video shell */
+.video-shell{flex:1;background:#000;position:relative;overflow:hidden;}
+.video-shell video{width:100%;height:100%;display:block;object-fit:contain;}
+
+/* subtitle overlay */
+.sub-overlay{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  max-width:88%;min-width:40%;background:rgba(0,0,0,.78);color:#fff;
+  font-size:14px;line-height:1.55;padding:6px 16px;border-radius:8px;
+  text-align:center;pointer-events:none;
+  opacity:0;transition:opacity .25s;backdrop-filter:blur(6px);
+  font-family:var(--font);
+}
+.sub-overlay.show{opacity:1;}
+
+/* placeholder */
+.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;background:#07090f;color:var(--text-muted);
+  z-index:2;}
+.ph-icon{width:60px;height:60px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:24px;}
+.ph-text{font-size:13px;text-align:center;max-width:200px;line-height:1.6;}
+.ph-hint{font-size:11px;color:var(--text-dim);text-align:center;max-width:240px;line-height:1.5;}
+
+/* server setup banner */
+.server-banner{
+  position:absolute;bottom:0;left:0;right:0;
+  background:rgba(13,16,24,.92);border-top:1px solid var(--border);
+  padding:10px 16px;display:none;z-index:3;backdrop-filter:blur(8px);
+}
+.server-banner.show{display:block;}
+.server-banner p{font-size:11.5px;color:var(--text-muted);margin-bottom:5px;}
+.server-banner code{
+  display:block;background:var(--surface3);border:1px solid var(--border);
+  border-radius:6px;padding:6px 12px;font-family:var(--mono);font-size:12px;
+  color:var(--accent);user-select:all;cursor:text;
+}
+
+/* playbar */
+.playbar{height:44px;background:var(--surface);border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 14px;gap:10px;flex-shrink:0;}
+.play-btn{width:30px;height:30px;border-radius:6px;background:var(--accent);
+  border:none;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;
+  font-size:13px;flex-shrink:0;}
+.play-btn:disabled{background:var(--surface3);cursor:default;}
+.vol-btn{width:26px;height:26px;border:none;background:none;cursor:pointer;
+  color:var(--text-muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.vol-btn:hover{color:var(--text);}
+.progress{flex:1;height:4px;background:var(--surface3);border-radius:2px;
+  cursor:pointer;position:relative;transition:height .1s;}
+.progress:hover{height:6px;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;pointer-events:none;
+  position:relative;}
+.progress-fill::after{content:'';position:absolute;right:-6px;top:50%;transform:translateY(-50%);
+  width:12px;height:12px;background:var(--accent);border-radius:50%;
+  box-shadow:0 0 8px var(--accent-glow);opacity:0;transition:opacity .15s;}
+.progress:hover .progress-fill::after{opacity:1;}
+.time-label{font-size:11px;color:var(--text-muted);font-family:var(--mono);white-space:nowrap;}
+.sub-btn{font-size:10.5px;font-weight:700;padding:0 8px;height:22px;
+  border-radius:4px;border:1px solid var(--border);background:var(--surface2);
+  cursor:pointer;color:var(--text-dim);letter-spacing:.3px;transition:all .15s;}
+.sub-btn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+.speed-btn{font-size:10.5px;font-weight:600;padding:0 8px;height:22px;
+  border-radius:4px;border:1px solid var(--border);background:var(--surface2);
+  cursor:pointer;color:var(--text-muted);transition:all .15s;}
+.speed-btn:hover{color:var(--text);}
+
+/* video meta */
+.video-meta{padding:8px 14px;background:var(--surface);
+  border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+.vm-info{flex:1;min-width:0;}
+.vm-title{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.vm-sub{font-size:11px;color:var(--text-muted);margin-top:1px;}
+.badge{padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;
+  background:var(--accent-dim);color:var(--accent);white-space:nowrap;}
+.badge.loading{background:rgba(245,158,11,.12);color:var(--amber);}
+
+/* ── RIGHT ── */
+.panel-right{flex:1;display:flex;flex-direction:column;background:var(--surface);}
+.tabs{display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--border);
+  height:42px;gap:3px;flex-shrink:0;}
+.tab{height:30px;padding:0 12px;border-radius:5px;font-size:12.5px;font-weight:500;
+  cursor:pointer;color:var(--text-muted);background:none;border:none;
+  display:flex;align-items:center;gap:5px;transition:all .15s;}
+.tab:hover{color:var(--text);background:var(--surface2);}
+.tab.active{color:var(--accent);background:var(--accent-dim);}
+.tab-spacer{flex:1;}
+
+/* ── TRANSCRIPT ── */
+.t-pane{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.search-row{display:flex;align-items:center;gap:7px;margin:9px 12px 4px;
+  padding:0 10px;height:30px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:6px;flex-shrink:0;}
+.search-row input{flex:1;background:none;border:none;outline:none;
+  font-size:12px;color:var(--text);font-family:var(--font);}
+.search-row input::placeholder{color:var(--text-dim);}
+.segments{flex:1;overflow-y:auto;padding-bottom:12px;}
+.segments::-webkit-scrollbar{width:4px;}
+.segments::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+.segment{display:flex;align-items:flex-start;gap:11px;padding:9px 16px;
+  border-left:2px solid transparent;cursor:pointer;transition:background .1s,border-color .1s;}
+.segment:hover{background:var(--surface2);}
+.segment.active{background:var(--accent-dim);border-left-color:var(--accent);}
+.ts{font-size:10.5px;font-weight:600;color:var(--text-muted);min-width:44px;
+  padding-top:2px;font-family:var(--mono);letter-spacing:.3px;flex-shrink:0;}
+.segment.active .ts{color:var(--accent);}
+.seg-text{flex:1;font-size:13px;line-height:1.72;color:var(--text);}
+/* highlight search match */
+.seg-text mark{background:rgba(255,200,50,.25);color:#ffd060;border-radius:2px;padding:0 1px;}
+
+/* loading */
+.loading-box{display:flex;flex-direction:column;align-items:center;
+  gap:14px;padding:48px 20px;color:var(--text-muted);}
+.spinner{width:34px;height:34px;border:2.5px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-box p{font-size:12.5px;text-align:center;}
+.loading-box small{font-size:11px;color:var(--text-dim);}
+
+/* ── NOTES ── */
+.n-pane{display:none;flex:1;flex-direction:column;overflow:hidden;}
+.n-pane.visible{display:flex;}
+.note-toolbar{display:flex;align-items:center;gap:3px;padding:6px 11px;
+  border-bottom:1px solid var(--border);flex-wrap:wrap;flex-shrink:0;
+  background:var(--surface2);}
+.tb{width:26px;height:26px;border-radius:4px;border:none;background:none;
+  cursor:pointer;color:var(--text-muted);font-size:12.5px;font-family:var(--mono);
+  display:flex;align-items:center;justify-content:center;transition:all .12s;flex-shrink:0;}
+.tb:hover{background:var(--border);color:var(--text);}
+.tb-sep{width:1px;height:16px;background:var(--border);margin:0 2px;flex-shrink:0;}
+.tb-r{margin-left:auto;display:flex;align-items:center;gap:4px;}
+.saved-tag{font-size:10.5px;color:var(--text-dim);display:flex;align-items:center;gap:3px;}
+.saved-tag.ok{color:var(--green);}
+.note-editor{flex:1;overflow-y:auto;padding:14px 18px;outline:none;
+  font-size:13px;line-height:1.8;color:var(--text);caret-color:var(--accent);}
+.note-editor::-webkit-scrollbar{width:4px;}
+.note-editor::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+.note-editor:empty::before{content:attr(data-placeholder);color:var(--text-dim);pointer-events:none;}
+.note-editor h1{font-size:14.5px;font-weight:700;margin:14px 0 7px;
+  padding-left:10px;border-left:3px solid var(--accent);color:var(--text);}
+.note-editor h2{font-size:13px;font-weight:600;color:var(--text-muted);margin:10px 0 4px;}
+.note-editor h3{font-size:12px;font-weight:600;color:var(--text-dim);margin:7px 0 3px;}
+.note-editor ul,.note-editor ol{padding-left:20px;}
+.note-editor li{margin:3px 0;}
+.note-editor b,.note-editor strong{color:var(--text);font-weight:700;}
+.note-editor em{font-style:italic;color:var(--text-muted);}
+.note-editor mark{background:rgba(255,200,50,.2);color:#ffd060;border-radius:2px;padding:0 2px;}
+.note-editor blockquote{border-left:3px solid var(--border);padding-left:12px;
+  color:var(--text-muted);margin:6px 0;}
+.note-editor hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
+
+/* ── STATUSBAR ── */
+.statusbar{height:26px;background:var(--surface);border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 14px;gap:10px;
+  font-size:11px;color:var(--text-muted);flex-shrink:0;}
+.s-dot{width:6px;height:6px;border-radius:50%;background:var(--text-dim);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-icon">▶</div>BiliScript
+  </div>
+  <div class="url-wrap">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+    </svg>
+    <input id="urlInput" type="text"
+      placeholder="粘贴 B站链接 bilibili.com/video/BV…"
+      value="https://www.bilibili.com/video/BV1y64y1r7Mt?p=46"/>
+    <button class="btn btn-primary" onclick="load()">转写</button>
+  </div>
+  <!-- server status chip -->
+  <div class="server-chip" id="serverChip" onclick="checkServer()">
+    <span class="dot"></span>
+    <span id="serverLabel">服务器</span>
+  </div>
+  <button class="btn btn-ghost" onclick="toggleTheme()" style="padding:0 10px;">🌙</button>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: VIDEO -->
+  <div class="panel-left">
+    <div class="video-shell" id="videoShell">
+      <!-- placeholder -->
+      <div class="placeholder" id="placeholder">
+        <div class="ph-icon">▶</div>
+        <p class="ph-text">粘贴 B站链接，点击「转写」</p>
+        <p class="ph-hint" id="phHint">首次使用请先启动本地服务器</p>
+      </div>
+      <!-- video element (populated dynamically) -->
+      <video id="vid" preload="metadata" crossorigin="anonymous"
+        style="display:none;width:100%;height:100%;object-fit:contain;">
+      </video>
+      <!-- subtitle overlay -->
+      <div class="sub-overlay" id="subOverlay"></div>
+      <!-- server setup banner -->
+      <div class="server-banner" id="serverBanner">
+        <p>⚠️ 需要本地服务器来提取视频流，请在终端运行：</p>
+        <code>python3 ~/.../bili-transcript-ui/server.py</code>
+      </div>
+    </div>
+
+    <!-- playback controls -->
+    <div class="playbar">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()" disabled>▶</button>
+      <button class="vol-btn" onclick="toggleMute()" id="volBtn" title="静音">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path id="vol-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        </svg>
+      </button>
+      <div class="progress" id="progress" onclick="seekByClick(event)">
+        <div class="progress-fill" id="progFill"></div>
+      </div>
+      <span class="time-label" id="timeLabel">--:-- / --:--</span>
+      <button class="sub-btn on" id="subBtn" onclick="toggleSub()">CC</button>
+      <button class="speed-btn" id="speedBtn" onclick="cycleSpeed()">1×</button>
+    </div>
+
+    <div class="video-meta">
+      <div class="vm-info">
+        <div class="vm-title" id="vmTitle">—</div>
+        <div class="vm-sub" id="vmSub">—</div>
+      </div>
+      <div class="badge" id="badge" style="display:none">已完成</div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="panel-right">
+    <div class="tabs">
+      <button class="tab active" id="tabT" onclick="switchTab('t')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        逐字稿
+      </button>
+      <button class="tab" id="tabN" onclick="switchTab('n')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+        笔记
+      </button>
+      <div class="tab-spacer"></div>
+      <button class="btn btn-ghost" style="height:26px;font-size:11px;" onclick="copyAll()">复制</button>
+    </div>
+
+    <!-- TRANSCRIPT PANE -->
+    <div class="t-pane" id="tPane">
+      <div class="search-row">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input type="text" placeholder="搜索逐字稿…" oninput="filterQ(this.value)" id="searchInput"/>
+      </div>
+      <div id="loadBox" class="loading-box">
+        <div class="spinner"></div>
+        <p id="loadText">等待输入链接…</p>
+        <small id="loadSub">粘贴 B站链接后点击「转写」</small>
+      </div>
+      <div class="segments" id="segContainer"></div>
+    </div>
+
+    <!-- NOTES PANE -->
+    <div class="n-pane" id="nPane">
+      <div class="note-toolbar">
+        <button class="tb" onclick="f('bold')" title="B"><b>B</b></button>
+        <button class="tb" onclick="f('italic')" title="I"><em>I</em></button>
+        <button class="tb" onclick="f('underline')" title="U" style="text-decoration:underline">U</button>
+        <button class="tb" onclick="fMark()" title="高亮">◈</button>
+        <div class="tb-sep"></div>
+        <button class="tb" onclick="fH('h1')" title="H1" style="font-size:10px;font-weight:800;">H1</button>
+        <button class="tb" onclick="fH('h2')" title="H2" style="font-size:10px;font-weight:700;">H2</button>
+        <button class="tb" onclick="fH('h3')" title="H3" style="font-size:10px;font-weight:600;">H3</button>
+        <div class="tb-sep"></div>
+        <button class="tb" onclick="f('insertUnorderedList')" title="列表">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/>
+            <line x1="9" y1="18" x2="20" y2="18"/>
+            <circle cx="4" cy="6" r="1" fill="currentColor"/>
+            <circle cx="4" cy="12" r="1" fill="currentColor"/>
+            <circle cx="4" cy="18" r="1" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="tb" onclick="f('insertOrderedList')" title="有序列表">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/>
+            <line x1="10" y1="18" x2="21" y2="18"/>
+            <path d="M4 6h1v4"/><path d="M4 10h2"/>
+            <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
+          </svg>
+        </button>
+        <button class="tb" onclick="fQ()" title="引用">❝</button>
+        <button class="tb" onclick="fHr()" title="分割线">—</button>
+        <div class="tb-sep"></div>
+        <button class="tb" onclick="f('undo')" title="撤销">↩</button>
+        <button class="tb" onclick="f('redo')" title="重做">↪</button>
+        <div class="tb-r">
+          <div class="saved-tag" id="savedTag">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+            </svg>
+            已保存
+          </div>
+          <button class="tb" onclick="exportMD()" title="导出 Markdown" style="width:auto;padding:0 7px;font-size:10.5px;">↓ MD</button>
+        </div>
+      </div>
+      <div class="note-editor" id="noteEditor" contenteditable="true"
+        data-placeholder="在这里编辑笔记…"
+        oninput="onEdit()" onkeydown="onKey(event)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUSBAR -->
+<div class="statusbar">
+  <div class="s-dot" id="sDot"></div>
+  <span id="sText">准备就绪</span>
+  <span style="flex:1"></span>
+  <span id="wCount">—</span>
+</div>
+
+<script>
+// ═══════════════════════════════════
+//  SAMPLE TRANSCRIPT (康德P46)
+// ═══════════════════════════════════
+const SEGMENTS = [
+  {t:"00:00:05", s:5,   text:"今天我们就开个头讲第十二讲，哥白尼式的革命。那哥白尼式的革命讲康德，德国古典哲学于十八世纪下半叶到十九世纪上半叶。"},
+  {t:"00:00:28", s:28,  text:"其实你看康德，康德是1724年出生、1804年去世，他活了80岁。休谟比他大11、12岁的样子，休谟是1711年出生。"},
+  {t:"00:00:51", s:51,  text:"但是你从康德的《纯粹理性批判》要知道它发表在什么时间——1781年，休谟都去世了好几年了。所以就意味着什么，你可以把康德和休谟完全看作两代人。"},
+  {t:"00:01:18", s:78,  text:"就是康德真正思想成熟来回应休谟的问题，你是可以把休谟的确看得到他的先驱的。康德思想他最重要的发挥在57岁以后，著作《纯粹理性批判》这本书。"},
+  {t:"00:01:45", s:105, text:"德国古典哲学的历史背景我们简单说两句。因为在这样一个时期，德国在当时仍然处在政治、经济上远远落后于其他西欧各国。"},
+  {t:"00:02:10", s:130, text:"从查理曼大帝的法兰克王国分为东法兰克、西法兰克之后，慢慢形成了法国和德国的前身。那么第一帝国，德意志民族的神圣罗马帝国，德国人顶着这么一个大帽子，但是长期是这种封建格局的状态，大大小小几百个小国家。"},
+  {t:"00:02:48", s:168, text:"他虽然是一个名义上的统一国家，但是皇帝顶多是众多国王中的一个而已，他权力是很有限的。直到1871年普法战争之后普鲁士打败法国，最后普鲁士统一了德国，叫做第二帝国，这时候才统一。"},
+  {t:"00:03:20", s:200, text:"但是这样一个时期，伟人是辈出的。你看这样一个时期，音乐上莫扎特、贝多芬，诗歌上、文学上面歌德、席勒，哲学上面康德、费希特、谢林、黑格尔，这是个文化巨人辈出的时代。"},
+  {t:"00:03:55", s:235, text:"我们可能想一想，说德国这么落后，怎么可能在文化上有这么一个繁荣时期，甚至在整个欧洲，它是类似德国人的世纪了。不光是意识形态的那种相对独立性，而且在欧洲其实有一种文化上的大欧洲的文化概念。"},
+  {t:"00:04:30", s:270, text:"那么德国哲学家的思想很晦涩。大家如果去随便找一本德国哲学家的书，康德、费希特、谢林、黑格尔，有一个算一个，你随便找一本书，你看几页，你看看能不能看下去。"},
+  {t:"00:05:00", s:300, text:"列宁当年读黑格尔《逻辑学》的时候就说了一句话，他说这是治疗失眠的最好的方法。大家困了临睡觉前，失眠怎么办，你拿本哲学书读，你保证就不失眠了。"},
+  {t:"00:05:28", s:328, text:"但是大家不要以为他这种抽象晦涩的语言跟现实没关系。黑格尔说哲学的任务在于理解存在的东西，因为存在的东西就是理性。每个人都是他的时代的产儿，哲学也是一样，他是被把握在思想中的他的时代。"},
+  {t:"00:06:02", s:362, text:"这个康德出生在远离德国的偏僻之地，叫柯尼斯堡。这地方远离德国，远离到什么程度？远离到现在那地方不属于德国。那地方叫加里宁格勒，是二战之后被划归前苏联，现在是俄罗斯的一块飞地。"},
+  {t:"00:06:35", s:395, text:"在康德时代，大半个波兰是归东普鲁士所有，柯尼斯堡是东普鲁士的首府。你别看地方，康德在，就康德一辈子没有离开过自己家乡。"},
+  {t:"00:07:10", s:430, text:"他出身贫寒，他的父亲就是马匠，就是给马做马掌的、给马钉掌就这种，其实养活不了人。这个康德生下来身体很不好，但他的母亲就千方百计要想激发起他那种精神上的求知欲。"},
+  {t:"00:07:48", s:468, text:"像康德一辈子能活到八十岁，我们今天说活八十岁可能很简单，但在那时代，更何况像康德这种身体，活八十岁，实际上是个奇迹了。"},
+  {t:"00:08:20", s:500, text:"这个奇迹跟他自己的一项伟大的实验很有关系，他从很年轻的时代就给自己制定了一套非常严格的作息制度，早上几点起床，中午什么时候吃完饭，去午觉两点半出来散步，严格像钟表一样。"},
+  {t:"00:09:25", s:565, text:"这个事迹就留下了一段佳话嘛，就是他周围的邻居，康德什么时候下来，两点半出来散步对表。因为那时代那钟表他不准，大家就靠康德对表。"},
+  {t:"00:10:02", s:602, text:"因为这家伙之所以传下来是因为唯独有一次，大家想对表你康德没出来。结果大家找对表的那标准找不到。读卢梭的书，读卢梭的书读入迷了，就没有睡午觉，散步也免了。"},
+  {t:"00:10:45", s:645, text:"在康德之前直接对他思想有影响的，最重要其实两个人，一个是休谟，一个就是卢梭。康德在他家乡当然是备受推崇，他最后去世的时候几万人给他送行，你想城市本来不大。"},
+];
+
+const NOTES_DEFAULT = `<h1>一、德国古典哲学的历史背景</h1>
+<h2>（一）政治经济背景</h2>
+<ul><li>神圣罗马帝国名义统一、实为封建割据，大大小小几百个小国家</li>
+<li>直至 1871 年普法战争后，普鲁士统一德国（<b>第二帝国</b>）</li></ul>
+<h2>（二）文化繁荣——"德国人的世纪"</h2>
+<ul><li>音乐：莫扎特、贝多芬；文学：歌德、席勒</li>
+<li>哲学：<b>康德、费希特、谢林、黑格尔</b></li>
+<li>意识形态的相对独立性 + 欧洲文化的相互渗透</li></ul>
+<hr>
+<h1>二、康德的生平</h1>
+<h2>（一）生卒与地理</h2>
+<ul><li>1724 年生于<mark>柯尼斯堡</mark>（今俄罗斯飞地加里宁格勒）</li>
+<li>终身未离故乡，博览群书，知识面极广</li></ul>
+<h2>（二）严格作息</h2>
+<ul><li>每日两点半散步，邻人以此对表</li>
+<li>唯一例外：读<b>卢梭</b>入迷，错过散步</li></ul>
+<h2>（三）影响康德的两人</h2>
+<ul><li><b>休谟</b>：打破"独断论的迷梦"</li>
+<li><b>卢梭</b>：教会康德尊重人，体现人价值的是德性而非知识</li></ul>`;
+
+// ═══════════════════════════════════
+//  STATE
+// ═══════════════════════════════════
+const SERVER = 'http://localhost:7645';
+let serverOk  = false;
+let curSeg    = -1;
+let subsOn    = true;
+let speeds    = [0.75, 1, 1.25, 1.5, 2];
+let speedIdx  = 1;
+let saveTimer = null;
+let autoScroll = true;
+
+const vid     = document.getElementById('vid');
+const progFill = document.getElementById('progFill');
+const timeLabel = document.getElementById('timeLabel');
+const subOverlay = document.getElementById('subOverlay');
+
+// ═══════════════════════════════════
+//  SERVER CHECK
+// ═══════════════════════════════════
+async function checkServer() {
+  const chip = document.getElementById('serverChip');
+  const label = document.getElementById('serverLabel');
+  try {
+    const r = await fetch(`${SERVER}/ping`, {signal: AbortSignal.timeout(2000)});
+    if (r.ok) {
+      serverOk = true;
+      chip.className = 'server-chip ok';
+      label.textContent = '服务器在线';
+      document.getElementById('serverBanner').classList.remove('show');
+      document.getElementById('phHint').textContent = '服务器已就绪，可以开始转写';
+      return true;
+    }
+  } catch {}
+  serverOk = false;
+  chip.className = 'server-chip err';
+  label.textContent = '服务器离线';
+  document.getElementById('serverBanner').classList.add('show');
+  return false;
+}
+
+// ═══════════════════════════════════
+//  LOAD VIDEO + TRANSCRIPT
+// ═══════════════════════════════════
+async function load() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+
+  const lb = document.getElementById('loadBox');
+  lb.style.display = 'flex';
+  document.getElementById('segContainer').innerHTML = '';
+  setStatus('loading', '连接服务器…');
+
+  const ok = await checkServer();
+  if (!ok) {
+    // Demo mode
+    document.getElementById('loadText').textContent = '演示模式';
+    document.getElementById('loadSub').textContent  = '服务器未启动，使用示例数据';
+    await sleep(1200);
+    lb.style.display = 'none';
+    setupVideo(null, '康德·哥白尼式的革命 — P46（演示）', '张志伟 · 中国人民大学', 675);
+    finishLoad();
+    return;
+  }
+
+  // 1. 发起下载请求（立即返回，后台合并）
+  let meta = {};
+  try {
+    setStatus('loading', '获取视频信息…');
+    document.getElementById('loadText').textContent = '获取视频信息…';
+    document.getElementById('loadSub').textContent  = '调用 yt-dlp';
+    const resp = await fetch(`${SERVER}/extract`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({url}),
+      signal: AbortSignal.timeout(30000),
+    });
+    meta = await resp.json();
+    if (meta.error) { showError(meta.error); return; }
+    setupVideoMeta(meta.title, meta.uploader, meta.duration);
+  } catch(e) { showError('请求失败：' + e.message); return; }
+
+  // 2. 轮询进度直到下载完成
+  setStatus('loading', '下载视频中…');
+  await pollProgress();
+
+  // 3. 完成，设置 video src
+  lb.style.display = 'none';
+  setupVideo(`${SERVER}/video`, meta.title, meta.uploader, meta.duration);
+  finishLoad();
+}
+
+async function pollProgress() {
+  const lb     = document.getElementById('loadText');
+  const lbSub  = document.getElementById('loadSub');
+  const badge  = document.getElementById('badge');
+  badge.style.display = 'inline-flex';
+  badge.className = 'badge loading';
+
+  while (true) {
+    await sleep(600);
+    let prog;
+    try {
+      const r = await fetch(`${SERVER}/progress`);
+      prog = await r.json();
+    } catch { continue; }
+
+    const pct = Math.round(prog.percent || 0);
+    if (prog.status === 'downloading' || prog.status === 'idle') {
+      lb.textContent    = pct < 99 ? `下载中… ${pct}%` : '合并音视频…';
+      lbSub.textContent = prog.msg || '';
+      badge.textContent = pct < 99 ? `${pct}%` : '合并中';
+      setStatus('loading', lb.textContent);
+    } else if (prog.status === 'done') {
+      badge.textContent = '已完成'; badge.className = 'badge';
+      return;
+    } else if (prog.status === 'error') {
+      showError(prog.msg || '下载失败'); return;
+    }
+  }
+}
+
+function setupVideoMeta(title, uploader, duration) {
+  document.getElementById('vmTitle').textContent = title    || '—';
+  document.getElementById('vmSub').textContent   = uploader || '—';
+  if (duration) updateTimeLabel(0, duration);
+}
+
+function finishLoad() {
+  renderSegments(SEGMENTS);
+  document.getElementById('noteEditor').innerHTML = localStorage.getItem('bili_notes') || NOTES_DEFAULT;
+  const total = SEGMENTS.reduce((a,x) => a+x.text.length, 0);
+  document.getElementById('wCount').textContent = `${total} 字`;
+  setStatus('ready', '转写完成');
+}
+
+function setupVideo(streamUrl, title, uploader, duration) {
+  if (title)    document.getElementById('vmTitle').textContent = title;
+  if (uploader) document.getElementById('vmSub').textContent   = uploader;
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('playBtn').disabled = false;
+
+  if (streamUrl) {
+    vid.src = streamUrl;
+    vid.style.display = 'block';
+    vid._fakeDuration = null;
+  } else {
+    vid.style.display = 'none';
+    vid._fakeDuration = duration || 675;
+    vid._fakeTime = 0;
+  }
+
+  if (duration) {
+    updateTimeLabel(0, duration);
+    vid._durOverride = duration;
+  }
+}
+
+// ═══════════════════════════════════
+//  VIDEO EVENTS (real <video> sync)
+// ═══════════════════════════════════
+vid.addEventListener('timeupdate', () => {
+  const t = vid.currentTime;
+  const d = vid.duration || vid._durOverride || 0;
+  progFill.style.width = d ? `${(t/d)*100}%` : '0%';
+  updateTimeLabel(t, d);
+  updateActiveSeg(t);
+  updateSubtitle(t);
+});
+
+vid.addEventListener('play', () => {
+  document.getElementById('playBtn').textContent = '⏸';
+});
+vid.addEventListener('pause', () => {
+  document.getElementById('playBtn').textContent = '▶';
+});
+vid.addEventListener('ended', () => {
+  document.getElementById('playBtn').textContent = '▶';
+});
+
+// Demo mode timer (when no real stream)
+let demoPlaying = false;
+let demoTimer   = null;
+function startDemoTimer() {
+  if (demoTimer) return;
+  demoTimer = setInterval(() => {
+    if (!demoPlaying) return;
+    vid._fakeTime = (vid._fakeTime || 0) + 0.3;
+    const t = vid._fakeTime;
+    const d = vid._fakeDuration || 675;
+    if (t >= d) { demoPlaying = false; vid._fakeTime = d; clearInterval(demoTimer); demoTimer = null; }
+    progFill.style.width = `${(t/d)*100}%`;
+    updateTimeLabel(t, d);
+    updateActiveSeg(t);
+    updateSubtitle(t);
+  }, 300);
+}
+
+function togglePlay() {
+  if (vid.src) {
+    if (vid.paused) vid.play(); else vid.pause();
+  } else if (vid._fakeDuration) {
+    demoPlaying = !demoPlaying;
+    document.getElementById('playBtn').textContent = demoPlaying ? '⏸' : '▶';
+    startDemoTimer();
+  }
+}
+
+function seekByClick(e) {
+  const rect = document.getElementById('progress').getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const d = vid.duration || vid._durOverride || 0;
+  const t = pct * d;
+  if (vid.src) {
+    vid.currentTime = t;
+  } else if (vid._fakeDuration) {
+    vid._fakeTime = t;
+    updateTimeLabel(t, d);
+    updateActiveSeg(t);
+    updateSubtitle(t);
+    if (!demoPlaying) startDemoTimer();
+  }
+}
+
+function toggleMute() {
+  vid.muted = !vid.muted;
+  document.getElementById('volBtn').style.opacity = vid.muted ? '.4' : '1';
+}
+
+function cycleSpeed() {
+  speedIdx = (speedIdx + 1) % speeds.length;
+  const s = speeds[speedIdx];
+  vid.playbackRate = s;
+  document.getElementById('speedBtn').textContent = s + '×';
+}
+
+function updateTimeLabel(t, d) {
+  const f = s => { const m=Math.floor(s/60),sec=Math.floor(s%60); return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
+  timeLabel.textContent = `${f(t||0)} / ${f(d||0)}`;
+}
+
+// ═══════════════════════════════════
+//  SEGMENT SYNC (exact via timeupdate)
+// ═══════════════════════════════════
+function updateActiveSeg(t) {
+  let idx = -1;
+  for (let i = SEGMENTS.length-1; i >= 0; i--) {
+    if (t >= SEGMENTS[i].s) { idx = i; break; }
+  }
+  if (idx === curSeg) return;
+  curSeg = idx;
+  document.querySelectorAll('.segment').forEach((el,i) => el.classList.toggle('active', i===idx));
+  if (autoScroll && idx >= 0) {
+    const el = document.getElementById(`seg-${idx}`);
+    el?.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+}
+
+function updateSubtitle(t) {
+  if (!subsOn || curSeg < 0) { subOverlay.classList.remove('show'); return; }
+  subOverlay.textContent = SEGMENTS[curSeg].text;
+  subOverlay.classList.add('show');
+}
+
+// ═══════════════════════════════════
+//  SEGMENTS RENDER
+// ═══════════════════════════════════
+function renderSegments(segs) {
+  document.getElementById('segContainer').innerHTML = segs.map((s,i) =>
+    `<div class="segment" id="seg-${i}" onclick="jumpTo(${i})">
+      <span class="ts">${s.t}</span>
+      <span class="seg-text">${s.text}</span>
+    </div>`
+  ).join('');
+}
+
+function jumpTo(i) {
+  const t = SEGMENTS[i].s;
+  autoScroll = false;
+  setTimeout(() => autoScroll = true, 2000);
+  if (vid.src) {
+    vid.currentTime = t;
+    vid.play();
+  } else {
+    vid._fakeTime = t;
+    demoPlaying = true;
+    document.getElementById('playBtn').textContent = '⏸';
+    startDemoTimer();
+    updateActiveSeg(t);
+    updateSubtitle(t);
+  }
+}
+
+function filterQ(q) {
+  q = q.toLowerCase().trim();
+  const segs = document.querySelectorAll('.segment');
+  segs.forEach(el => {
+    const textEl = el.querySelector('.seg-text');
+    const orig = SEGMENTS[parseInt(el.id.split('-')[1])].text;
+    if (!q) {
+      el.style.display = 'flex';
+      textEl.innerHTML = orig;
+      return;
+    }
+    const idx = orig.toLowerCase().indexOf(q);
+    if (idx < 0) { el.style.display = 'none'; return; }
+    el.style.display = 'flex';
+    textEl.innerHTML = orig.slice(0,idx) + `<mark>${orig.slice(idx,idx+q.length)}</mark>` + orig.slice(idx+q.length);
+  });
+}
+
+function copyAll() {
+  const text = SEGMENTS.map(s=>`[${s.t}] ${s.text}`).join('\n\n');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.tabs .btn-ghost');
+    const orig = btn.textContent;
+    btn.textContent = '✓ 已复制';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+function toggleSub() {
+  subsOn = !subsOn;
+  document.getElementById('subBtn').classList.toggle('on', subsOn);
+  if (!subsOn) subOverlay.classList.remove('show');
+}
+
+// ═══════════════════════════════════
+//  NOTES EDITOR
+// ═══════════════════════════════════
+function f(cmd){ document.getElementById('noteEditor').focus(); document.execCommand(cmd,false,null); }
+function fH(tag){ document.getElementById('noteEditor').focus(); document.execCommand('formatBlock',false,tag); }
+function fQ(){ document.getElementById('noteEditor').focus(); document.execCommand('formatBlock',false,'blockquote'); }
+function fHr(){ document.getElementById('noteEditor').focus(); document.execCommand('insertHTML',false,'<hr>'); }
+function fMark(){
+  const sel = window.getSelection();
+  if(!sel.rangeCount||sel.isCollapsed) return;
+  const r = sel.getRangeAt(0);
+  const m = document.createElement('mark');
+  r.surroundContents(m);
+  sel.removeAllRanges();
+}
+function onEdit(){
+  const t = document.getElementById('savedTag');
+  t.textContent='未保存'; t.className='saved-tag';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    localStorage.setItem('bili_notes', document.getElementById('noteEditor').innerHTML);
+    t.innerHTML='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 已保存';
+    t.className='saved-tag ok';
+  }, 1800);
+}
+function onKey(e){
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();
+    localStorage.setItem('bili_notes',document.getElementById('noteEditor').innerHTML);
+    const t=document.getElementById('savedTag');
+    t.innerHTML='✓ 已保存'; t.className='saved-tag ok';
+  }
+  if(e.key==='Tab'){e.preventDefault(); document.execCommand('insertHTML',false,'&nbsp;&nbsp;');}
+}
+function exportMD(){
+  const h = document.getElementById('noteEditor').innerHTML;
+  const md = h
+    .replace(/<h1>(.*?)<\/h1>/gi,'# $1\n').replace(/<h2>(.*?)<\/h2>/gi,'## $1\n')
+    .replace(/<h3>(.*?)<\/h3>/gi,'### $1\n').replace(/<b>(.*?)<\/b>/gi,'**$1**')
+    .replace(/<strong>(.*?)<\/strong>/gi,'**$1**').replace(/<em>(.*?)<\/em>/gi,'*$1*')
+    .replace(/<mark>(.*?)<\/mark>/gi,'==$1==').replace(/<li>(.*?)<\/li>/gi,'- $1\n')
+    .replace(/<hr\s*\/?>/gi,'\n---\n').replace(/<blockquote>(.*?)<\/blockquote>/gi,'> $1')
+    .replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+  const a = Object.assign(document.createElement('a'),{
+    href: URL.createObjectURL(new Blob([md],{type:'text/markdown'})),
+    download:'biliscript-notes.md'
+  });
+  a.click();
+}
+
+// ═══════════════════════════════════
+//  MISC
+// ═══════════════════════════════════
+function switchTab(t){
+  document.getElementById('tabT').classList.toggle('active',t==='t');
+  document.getElementById('tabN').classList.toggle('active',t==='n');
+  document.getElementById('tPane').style.display  = t==='t'?'flex':'none';
+  document.getElementById('nPane').classList.toggle('visible',t==='n');
+}
+
+function setStatus(state,msg){
+  document.getElementById('sText').textContent = msg;
+  const d = document.getElementById('sDot');
+  d.style.background = state==='loading' ? 'var(--amber)' : state==='ready' ? 'var(--green)' : 'var(--text-dim)';
+  d.style.animation  = 'blink 1.5s infinite';
+}
+
+function toggleTheme(){
+  document.documentElement.dataset.theme =
+    document.documentElement.dataset.theme==='light' ? '' : 'light';
+}
+
+function showError(msg){
+  document.getElementById('loadText').textContent = '⚠ ' + msg;
+  document.getElementById('loadSub').textContent  = '请检查服务器日志';
+  setStatus('err', '出错了');
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ═══════════════════════════════════
+//  INIT
+// ═══════════════════════════════════
+window.addEventListener('load', async () => {
+  document.getElementById('noteEditor').innerHTML =
+    localStorage.getItem('bili_notes') || '';
+  await checkServer();
+  setTimeout(load, 400);
+});
+</script>
+</body>
+</html>
