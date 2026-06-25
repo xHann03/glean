@@ -24,7 +24,7 @@
 
 ```bash
 # 克隆到 Cursor Skills 目录
-git clone https://github.com/your-username/glean ~/.cursor/skills/glean
+git clone git@github.com:xHann03/glean.git ~/.cursor/skills/pkm-organize
 ```
 
 ### 2. 安装依赖
